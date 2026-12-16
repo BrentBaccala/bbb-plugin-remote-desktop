@@ -1,3 +1,11 @@
+bbb-plugin-remote-desktop (2:0.3.0-17) unstable; urgency=medium
+
+  * Auto-fit the remote desktop to the panel: pass resizeSession to
+    noVNC when the user is not view-only (scaleViewport stays on). Test
+    build for the auto-resize live test.
+
+ -- Brent Baccala <cosine@freesoft.org>  Wed, 16 Dec 2026 09:58:10 -0500
+
 bbb-plugin-remote-desktop (2:0.3.0-16) unstable; urgency=medium
 
   * Emit persistEvents for the remote-desktop share lifecycle so the

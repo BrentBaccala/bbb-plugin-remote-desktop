@@ -232,6 +232,11 @@ export function VncContent({
         viewOnly={effectiveViewOnly}
         shared
         scaleViewport
+        // Auto-fit: when this user can operate the desktop, ask the VNC server
+        // (SetDesktopSize) to match the panel size.  scaleViewport stays on to
+        // cover the 500 ms debounce and servers that refuse the resize.
+        // View-only clients never resize (noVNC also refuses internally).
+        resizeSession={!effectiveViewOnly}
         ref={playerRef}
       />
 
