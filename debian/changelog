@@ -1,3 +1,16 @@
+bbb-plugin-remote-desktop (2:0.3.0-18) unstable; urgency=medium
+
+  * "Fit desktop to window" toggle in the button submenu (default on,
+    persisted in localStorage; toggling reconnects).
+  * Send fit=0/1 and the panel size (geometry=WxH, floored) in the
+    websocket URL so the server starts the desktop at the right size.
+  * resizeSession only with fit on, not view-only, and on the user's own
+    desktop (blank RFB desktop name); other desktops are only scaled.
+  * Skip SetDesktopSize requests for the size the server already has.
+  * Snap the VNC element to whole CSS pixels (no fractional resampling).
+
+ -- Brent Baccala <cosine@freesoft.org>  Wed, 16 Dec 2026 12:00:00 -0500
+
 bbb-plugin-remote-desktop (2:0.3.0-17) unstable; urgency=medium
 
   * Auto-fit the remote desktop to the panel: pass resizeSession to

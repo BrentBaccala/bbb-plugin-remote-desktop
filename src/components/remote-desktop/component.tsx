@@ -31,6 +31,8 @@ function canOperate(operators: string, user: { presenter: boolean; isModerator: 
   return user.userId === operators;
 }
 
+const FIT_STORAGE_KEY = 'bbbPluginRemoteDesktop.fit';
+
 function RemoteDesktopPlugin({ pluginUuid }: RemoteDesktopPluginProps): React.ReactElement {
   BbbPluginSdk.initialize(pluginUuid);
   const pluginApi: PluginApi = BbbPluginSdk.getPluginApi(pluginUuid);
@@ -86,6 +88,27 @@ function RemoteDesktopPlugin({ pluginUuid }: RemoteDesktopPluginProps): React.Re
   }, [settings, startLocked]);
   const [clipboardEnabled, setClipboardEnabled] = useState(false);
   const [reconnectCounter, setReconnectCounter] = useState(0);
+  // "Fit desktop to window": resize the user's own desktop to the panel
+  // (on, the default) or keep its own resolution and scale it (off).
+  // Persisted per browser; the server learns it from the websocket URL
+  // (fit=0/1), so changing it reconnects.
+  const [fit, setFit] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(FIT_STORAGE_KEY) !== '0';
+    } catch (e) {
+      return true;
+    }
+  });
+  const toggleFit = () => {
+    setFit((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(FIT_STORAGE_KEY, next ? '1' : '0');
+      } catch (e) { /* storage unavailable: per-page only */ }
+      return next;
+    });
+    setReconnectCounter((c) => c + 1);
+  };
   // The noVNC RFB object lives inside VncContent, which is rendered in a
   // separate React root (GenericContentMainArea).  rfbRef bridges that
   // boundary so the action bar buttons can call rfb.sendKey() to send
@@ -172,6 +195,7 @@ function RemoteDesktopPlugin({ pluginUuid }: RemoteDesktopPluginProps): React.Re
         locked={locked}
         clipboardEnabled={clipboardEnabled}
         reconnectCounter={reconnectCounter}
+        fit={fit}
         onRfbReady={(rfb: any) => { rfbRef.current = rfb; }}
         onDesktopName={(e: any) => setMyDesktopName(e?.detail?.name ?? '')}
         onReconnect={() => setReconnectCounter((c) => c + 1)}
@@ -297,7 +321,7 @@ function RemoteDesktopPlugin({ pluginUuid }: RemoteDesktopPluginProps): React.Re
       console.log(`[RemoteDesktop] re-render VncContent: viewOnly=${viewOnly}, locked=${locked}, reconnect=${reconnectCounter}, showingContent=${showingContent}`);
       renderVnc(vncRootRef.current);
     }
-  }, [viewOnly, locked, clipboardEnabled, reconnectCounter, showingContent]);
+  }, [viewOnly, locked, clipboardEnabled, reconnectCounter, showingContent, fit]);
 
   // Set action button dropdown items
   useEffect(() => {
@@ -441,6 +465,8 @@ function RemoteDesktopPlugin({ pluginUuid }: RemoteDesktopPluginProps): React.Re
         <ButtonSubmenu
           buttonLabel={locked ? 'Lock remote desktop controls' : 'Unlock remote desktop controls'}
           onReconnect={() => setReconnectCounter((c) => c + 1)}
+          fit={fit}
+          onToggleFit={toggleFit}
         />
       )}
     </>

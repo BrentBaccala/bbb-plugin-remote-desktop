@@ -9,6 +9,8 @@ interface VncContentProps {
   locked: boolean;
   clipboardEnabled: boolean;
   reconnectCounter: number;
+  // "Fit desktop to window" (plugin submenu toggle, default on).
+  fit: boolean;
   onRfbReady?: (rfb: any) => void;
   onDesktopName?: (e: any) => void;
   onReconnect?: () => void;
@@ -21,6 +23,7 @@ export function VncContent({
   locked,
   clipboardEnabled,
   reconnectCounter,
+  fit,
   onRfbReady,
   onDesktopName,
   onReconnect,
@@ -69,6 +72,39 @@ export function VncContent({
   // which forces React to unmount/remount the component cleanly.
 
   const effectiveViewOnly = viewOnly || locked;
+
+  // RFB desktop name of the current connection.  The server publishes ""
+  // while the user is on their OWN desktop, and the other desktop's name
+  // while they watch a screenshare ("" -> student's name), or, in teacher
+  // mode, view the grid ("Grid") or a zoomed student (the student's name).
+  // Auto-fit (resizeSession) applies only to the user's own desktop; every
+  // other desktop is only scaled (scaleViewport).
+  const [desktopName, setDesktopName] = useState('');
+  useEffect(() => { setDesktopName(''); }, [reconnectCounter]);
+  const handleDesktopName = useCallback((e: any) => {
+    setDesktopName((e?.detail?.name ?? '').toString());
+    if (onDesktopName) onDesktopName(e);
+  }, [onDesktopName]);
+
+  // Snap the VNC element to whole CSS pixels.  BBB's panel is usually
+  // fractional (e.g. 852.8 px); noVNC requests the floored size and
+  // scaleViewport then stretches the canvas by <0.1 %, resampling the
+  // picture.  A whole-pixel element keeps it strictly 1:1.
+  const [snapped, setSnapped] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return () => {};
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      const w = Math.floor(r.width);
+      const h = Math.floor(r.height);
+      setSnapped((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
+    };
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    update();
+    return () => ro.disconnect();
+  }, []);
 
   const transferClipboardText = useCallback(() => {
     if (typeof navigator.clipboard?.readText === 'function') {
@@ -228,15 +264,19 @@ export function VncContent({
         onConnect={handleConnect}
         onDisconnect={handleDisconnect}
         onSecurityFailure={handleSecurityFailure}
-        onDesktopName={onDesktopName}
+        style={snapped ? { width: `${snapped.w}px`, height: `${snapped.h}px` } : null}
+        onDesktopName={handleDesktopName}
         viewOnly={effectiveViewOnly}
         shared
         scaleViewport
-        // Auto-fit: when this user can operate the desktop, ask the VNC server
+        fit={fit}
+        // Auto-fit: with fit on, when this user can operate the desktop and it
+        // is their own (blank desktop name), ask the VNC server
         // (SetDesktopSize) to match the panel size.  scaleViewport stays on to
-        // cover the 500 ms debounce and servers that refuse the resize.
-        // View-only clients never resize (noVNC also refuses internally).
-        resizeSession={!effectiveViewOnly}
+        // cover the 500 ms debounce, other people's desktops, fit off, and
+        // servers that refuse the resize.  View-only clients never resize
+        // (noVNC also refuses internally).
+        resizeSession={fit && !effectiveViewOnly && !desktopName}
         ref={playerRef}
       />
 

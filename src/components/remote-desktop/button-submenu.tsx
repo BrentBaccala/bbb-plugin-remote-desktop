@@ -5,9 +5,11 @@ import * as ReactDOM from 'react-dom';
 interface ButtonSubmenuProps {
   buttonLabel: string;
   onReconnect: () => void;
+  fit: boolean;
+  onToggleFit: () => void;
 }
 
-export function ButtonSubmenu({ buttonLabel, onReconnect }: ButtonSubmenuProps): React.ReactElement | null {
+export function ButtonSubmenu({ buttonLabel, onReconnect, fit, onToggleFit }: ButtonSubmenuProps): React.ReactElement | null {
   const [buttonEl, setButtonEl] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [chevronEl, setChevronEl] = useState<HTMLElement | null>(null);
@@ -128,6 +130,11 @@ export function ButtonSubmenu({ buttonLabel, onReconnect }: ButtonSubmenuProps):
     onReconnect();
   }, [onReconnect]);
 
+  const handleToggleFit = useCallback(() => {
+    setMenuOpen(false);
+    onToggleFit();
+  }, [onToggleFit]);
+
   if (!menuOpen || !buttonEl) return null;
 
   // Position the dropdown above the button
@@ -176,6 +183,24 @@ export function ButtonSubmenu({ buttonLabel, onReconnect }: ButtonSubmenuProps):
           <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
         </svg>
         Reconnect remote desktop
+      </button>
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={fit}
+        style={itemStyle}
+        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = '#2B3E50'; }}
+        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'none'; }}
+        onClick={handleToggleFit}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          {fit ? (
+            <polyline points="20 6 9 17 4 12" />
+          ) : (
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+          )}
+        </svg>
+        Fit desktop to window
       </button>
     </div>,
     document.body,

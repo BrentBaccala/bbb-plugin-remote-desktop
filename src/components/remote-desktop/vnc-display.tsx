@@ -51,6 +51,11 @@ interface VncDisplayProps {
   onBell?: (e?: any) => void;
   onDesktopName?: (e?: any) => void;
   onCapabilities?: (e?: any) => void;
+  // Auto-fit: when set, connect() appends `fit=1&geometry=WxH` (this element's
+  // size, floored like noVNC's own SetDesktopSize) or `fit=0` to the URL, so
+  // the server can start the desktop at the right size.  Undefined: no
+  // parameters (the server keeps its old behaviour).
+  fit?: boolean;
   [key: string]: any;
 }
 
@@ -128,7 +133,25 @@ export default class VncDisplay extends Component<VncDisplayProps> {
     this.disconnect();
     if (!this.canvas) return;
 
-    this.rfb = new RFB(this.canvas, this.props.url, this.props);
+    this.rfb = new RFB(this.canvas, this.urlWithFit(), this.props);
+
+    // Don't ask the server for the size it already has.  noVNC sends a
+    // SetDesktopSize after the first ExtendedDesktopSize (and whenever
+    // resizeSession turns on) even when the panel already matches the
+    // framebuffer -- which, with the server starting the desktop at the
+    // panel size, is the normal case.
+    const rfbForGuard = this.rfb;
+    const requestRemoteResize = rfbForGuard._requestRemoteResize.bind(rfbForGuard);
+    rfbForGuard._requestRemoteResize = () => {
+      const size = rfbForGuard._screenSize();
+      if (Math.floor(size.w) === rfbForGuard._fbWidth
+          && Math.floor(size.h) === rfbForGuard._fbHeight) {
+        clearTimeout(rfbForGuard._resizeTimeout);
+        rfbForGuard._resizeTimeout = null;
+        return;
+      }
+      requestRemoteResize();
+    };
 
     if (this.props.scaleViewport || this.props.clipViewport) {
       this.rfb._screen.style.overflow = 'hidden';
@@ -157,6 +180,21 @@ export default class VncDisplay extends Component<VncDisplayProps> {
         this.rfb.addEventListener(event, (this.props as any)[propertyName]);
       }
     });
+  };
+
+  urlWithFit = (): string => {
+    const { url, fit } = this.props;
+    if (fit === undefined || fit === null) return url;
+    const sep = url.includes('?') ? '&' : '?';
+    if (!fit) return `${url}${sep}fit=0`;
+    let params = 'fit=1';
+    if (this.canvas) {
+      const r = this.canvas.getBoundingClientRect();
+      const w = Math.floor(r.width);
+      const h = Math.floor(r.height);
+      if (w > 0 && h > 0) params += `&geometry=${w}x${h}`;
+    }
+    return `${url}${sep}${params}`;
   };
 
   registerChild = (ref: HTMLDivElement | null) => {
